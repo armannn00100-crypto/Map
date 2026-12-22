@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FTTH Network Topology</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56,189,248,0.18), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(16,185,129,0.15), transparent 40%),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+        #040b16;
+      background-size: auto, auto, 24px 24px, 24px 24px, auto;
+      background-attachment: fixed;
+      color: #f1f5f9;
+      min-height: 100vh;
+      padding: 12px 10px 96px;
+    }
+    .glass {
+      background: rgba(13, 25, 43, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 14px;
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    h1 { font-size: 16px; color: #7dd3fc; letter-spacing: 0.2px; }
+    .st { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .crumb { padding: 8px 11px; font-size: 12px; color: #cbd5e1; margin-bottom: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .crumb span { cursor: pointer; color: #38bdf8; font-weight: 600; }
+    .crumb span.cur { color: #fff; cursor: default; }
+    .btn { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); color: #fff; padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-p { background: #38bdf8; color: #041320; border: none; }
+    .btn-d { background: rgba(248,113,113,0.18); color: #f87171; border-color: rgba(248,113,113,0.38); }
+    .search { width: 100%; padding: 9px 12px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.13); background: rgba(0,0,0,0.35); color: #fff; font-size: 13px; margin-bottom: 12px; outline: none; }
+
+    /* Visual Topology Map */
+    .map-wrap { position: relative; overflow-x: auto; padding: 6px 2px 18px; }
+    .map-stage { position: relative; min-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 46px; padding: 10px 4px; }
+    svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    .parent-node {
+      position: relative; z-index: 2;
+      min-width: 220px; max-width: 300px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(14,165,233,0.22), rgba(15,23,42,0.9));
+      border: 1.5px solid #38bdf8;
+      box-shadow: 0 0 24px rgba(56,189,248,0.22);
+      text-align: center;
+    }
+    .parent-node .p-tag { font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; color: #7dd3fc; font-weight: 700; }
+    .parent-node .p-name { font-size: 16px; font-weight: 800; margin: 3px 0; color: #fff; }
+    .parent-node .p-meta { font-size: 11px; color: #cbd5e1; }
+
+    .children-grid {
+      position: relative; z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+    .node {
+      position: relative;
+      padding: 11px;
+      border-radius: 13px;
+      background: rgba(12, 23, 40, 0.88);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-top: 3px solid var(--wire, #38bdf8);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .node.fault { border-color: rgba(248,113,113,0.65); border-top-color: #f87171; box-shadow: 0 0 16px rgba(248,113,113,0.2); }
+    .node-tap { cursor: pointer; }
+    .n-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .n-name { font-size: 14px; font-weight: 700; color: #f8fafc; line-height: 1.2; }
+    .n-type { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+    .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; font-weight: 700; background: rgba(52,211,153,0.2); color: #34d399; white-space: nowrap; }
+    .badge-Faulty { background: rgba(248,113,113,0.22); color: #f87171; }
+    .badge-Free { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .n-specs { font-size: 11px; color: #cbd5e1; line-height: 1.45; margin-top: 6px; }
+    .wire-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .n-stats { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+    .pill { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.08); color: #e2e8f0; }
+    .n-acts { display: flex; gap: 5px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 7px; }
+    .n-acts .btn { flex: 1; padding: 5px 6px; font-size: 11px; text-align: center; }
+
+    .pulse { stroke-dasharray: 6 5; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -22; } }
+
+    .empty { text-align: center; padding: 30px 14px; color: #94a3b8; font-size: 13px; line-height: 1.5; width: 100%; }
+    .fab { position: fixed; bottom: 16px; right: 14px; background: #38bdf8; color: #041320; border: none; padding: 12px 17px; border-radius: 99px; font-size: 13px; font-weight: 800; box-shadow: 0 8px 24px rgba(56,189,248,0.4); cursor: pointer; z-index: 20; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(5px); padding: 14px; overflow-y: auto; z-index: 50; }
+    .modal.open { display: block; }
+    .mbox { background: rgba(10, 20, 36, 0.97); border: 1px solid rgba(255,255,255,0.18); border-radius: 16px; padding: 16px; max-width: 440px; margin: 20px auto; }
+    label { display: block; font-size: 11px; color: #94a3b8; margin: 9px 0 3px; }
+    input, select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.15); background: #040b16; color: #fff; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div style="display:flex; align-items:center; gap:7px;">
+      <button class="btn" id="backBtn" style="display:none;" onclick="history.back()">← Back</button>
+      <div>
+        <h1 id="pageTitle">OLT Topology</h1>
+        <div class="st" id="st">Connecting...</div>
+      </div>
+    </div>
+    <button class="btn" onclick="sync()">↻ Sync</button>
+  </div>
+
+  <div class="glass crumb" id="crumb" style="display:none;"></div>
+  <input class="search" id="q" placeholder="Filter port, JC, color, location..." oninput="render()" />
+
+  <div class="map-wrap">
+    <div class="map-stage" id="stage">
+      <svg class="wires" id="wires"></svg>
+      <div id="parentBox"></div>
+      <div class="children-grid" id="list"></div>
+    </div>
+  </div>
+
+  <button class="fab" id="fabBtn" onclick="openForm('')">+ Add Primary Port</button>
+
+  <div class="modal" id="m">
+    <div class="mbox">
+      <h2 id="mt" style="font-size:16px; color:#7dd3fc;">Add Node</h2>
+      <form onsubmit="save(event)">
+        <input type="hidden" id="nid" />
+        <label>Node Type</label>
+        <select id="type">
+          <option value="Primary">Primary (OLT / PON Port)</option>
+          <option value="Secondary">Secondary (JC Box / Splitter / Joint)</option>
+          <option value="Customer">Customer (ONT / Drop Wire)</option>
+        </select>
+        <label>Name / ID *</label>
+        <input required id="name" placeholder="e.g. PON-1 / JC-01 / Rahul" />
+        <div class="grid">
+          <div>
+            <label>Fiber Color</label>
+            <select id="color">
+              <option>Blue</option><option>Orange</option><option>Green</option><option>Brown</option>
+              <option>Slate</option><option>White</option><option>Red</option><option>Black</option>
+              <option>Yellow</option><option>Violet</option><option>Rose</option><option>Aqua</option>
+            </select>
+          </div>
+          <div>
+            <label>Port / Split</label>
+            <select id="port">
+              <option value="1P (Direct)">1P (Direct / 1 Port)</option>
+              <option value="1:2 (2P)">1:2 (2 Port)</option>
+              <option value="1:4 (4P)">1:4 (4 Port)</option>
+              <option value="1:8 (8P)">1:8 (8 Port)</option>
+              <option value="1:16 (16P)">1:16 (16 Port)</option>
+              <option value="1:32 (32P)">1:32 (32 Port)</option>
+            </select>
+          </div>
+          <div><label>Power (dBm)</label><input id="power" placeholder="-17" /></div>
+          <div>
+            <label>Status</label>
+            <select id="status"><option>Active</option><option>Faulty</option><option>Free</option></select>
+          </div>
+        </div>
+        <label>Location / Pole / House No.</label>
+        <input id="loc" placeholder="e.g. Pole 4, Main Gali" />
+        <label>Note (Optional)</label>
+        <input id="note" placeholder="Wire detail / remark" />
+        <div class="grid" style="margin-top:14px;">
+          <button type="button" class="btn" onclick="closeM()">Cancel</button>
+          <button type="submit" class="btn btn-p" id="sbtn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API = "https://script.google.com/macros/s/AKfycbzRlWJX6_peLuN9nIiYsa1U72ggRTbjIcnU5_RIlWZcOA5Yxtr1vDiDqzrbKGj5e58/exec";
+    let nodes = JSON.parse(localStorage.getItem("ftth_map") || "[]");
+    let currentParentId = "";
+
+    const WIRE = {
+      Blue: "#3b82f6", Orange: "#f97316", Green: "#22c55e", Brown: "#a16207",
+      Slate: "#94a3b8", White: "#e2e8f0", Red: "#ef4444", Black: "#475569",
+      Yellow: "#eab308", Violet: "#a855f7", Rose: "#f43f5e", Aqua: "#06b6d4"
+    };
+    const icon = t => t === "Primary" ? "🖧" : (t === "Customer" ? "🏠" : "📦");
+
+    async function sync() {
+      document.getElementById("st").textContent = "Syncing...";
+      try {
+        const j = await (await fetch(API)).json();
+        if (j.nodes) { nodes = j.nodes; localStorage.setItem("ftth_map", JSON.stringify(nodes)); }
+        document.getElementById("st").textContent = "🟢 Live • " + nodes.length + " nodes";
+      } catch {
+        document.getElementById("st").textContent = "🟡 Offline (Cached)";
+      }
+      render();
+    }
+
+    function openPage(id, push = true) {
+      currentParentId = id;
+      document.getElementById("q").value = "";
+      if (push) history.pushState({ pid: id }, "", id ? "#" + id : "#home");
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener("popstate", (e) => {
+      currentParentId = (e.state && e.state.pid) ? e.state.pid : "";
+      render();
+    });
+    window.addEventListener("resize", () => drawWires());
+
+    function getPath(id) {
+      const path = [];
+      let cur = nodes.find(x => x.id === id);
+      while (cur) { path.unshift(cur); cur = nodes.find(x => x.id === cur.parentId); }
+      return path;
+    }
+
+    function countInside(id) {
+      let sec = 0, cust = 0, fault = 0;
+      const walk = pid => {
+        nodes.filter(n => n.parentId === pid).forEach(c => {
+          if (c.status === "Faulty") fault++;
+          if (c.type === "Customer") cust++; else sec++;
+          walk(c.id);
+        });
+      };
+      walk(id);
+      return { sec, cust, fault };
+    }
+
+    function openForm(editId = "") {
+      document.getElementById("nid").value = editId;
+      const n = editId ? nodes.find(x => x.id === editId) : null;
+      const defType = currentParentId ? "Secondary" : "Primary";
+      document.getElementById("mt").textContent = n ? "Edit " + n.name : (currentParentId ? "Connect New Node" : "Add Primary Port (OLT)");
+      document.getElementById("type").value = n ? (n.type === "OLT" ? "Primary" : n.type === "JC" || n.type === "Joint" ? "Secondary" : n.type) : defType;
+      document.getElementById("name").value = n ? n.name : "";
+      document.getElementById("color").value = n ? n.color : "Blue";
+      document.getElementById("port").value = n && n.port ? n.port : "1P (Direct)";
+      document.getElementById("power").value = n ? n.power : "";
+      document.getElementById("status").value = n ? n.status : "Active";
+      document.getElementById("loc").value = n ? n.location : "";
+      document.getElementById("note").value = n ? n.note : "";
+      document.getElementById("m").classList.add("open");
+    }
+
+    function closeM() { document.getElementById("m").classList.remove("open"); }
+
+    async function save(e) {
+      e.preventDefault();
+      const btn = document.getElementById("sbtn");
+      btn.textContent = "Saving..."; btn.disabled = true;
+      const id = document.getElementById("nid").value || "n_" + Date.now();
+      const obj = {
+        action: "saveMap",
+        id, parentId: currentParentId,
+        type: document.getElementById("type").value,
+        name: document.getElementById("name").value.trim(),
+        color: document.getElementById("color").value,
+        port: document.getElementById("port").value,
+        power: document.getElementById("power").value.trim(),
+        status: document.getElementById("status").value,
+        location: document.getElementById("loc").value.trim(),
+        note: document.getElementById("note").value.trim()
+      };
+      try {
+        await fetch(API, { method: "POST", body: JSON.stringify(obj) });
+        const i = nodes.findIndex(x => x.id === id);
+        if (i > -1) nodes[i] = obj; else nodes.push(obj);
+        localStorage.setItem("ftth_map", JSON.stringify(nodes));
+        closeM(); render(); sync();
+      } catch { alert("Save failed! Check internet."); }
+      btn.textContent = "Save"; btn.disabled = false;
+    }
+
+    async function del(id) {
+      if (!confirm("Delete this node?")) return;
+      try {
+        await fetch(API, { method: "POST", body: JSON.stringify({ action: "deleteMap", id }) });
+        nodes = nodes.filter(x => x.id !== id && x.parentId !== id);
+        localStorage.setItem("ftth_map", JSON.stringify(nodes));
+        render();
+      } catch { alert("Delete failed!"); }
+    }
+
+    function drawWires() {
+      const svg = document.getElementById("wires");
+      const stage = document.getElementById("stage");
+      const pEl = document.getElementById("rootNode");
+      const childEls = document.querySelectorAll(".node[data-wire]");
+      svg.innerHTML = "";
+      if (!pEl || !childEls.length) return;
+
+      const sRect = stage.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${sRect.width} ${sRect.height}`);
+      const pRect = pEl.getBoundingClientRect();
+      const x1 = pRect.left - sRect.left + pRect.width / 2;
+      const y1 = pRect.bottom - sRect.top;
+
+      childEls.forEach(el => {
+        const r = el.getBoundingClientRect();
+        const x2 = r.left - sRect.left + r.width / 2;
+        const y2 = r.top - sRect.top;
+        const midY = y1 + (y2 - y1) * 0.52;
+        const isFault = el.classList.contains("fault");
+        const color = isFault ? "#f87171" : (el.dataset.wire || "#38bdf8");
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", color);
+        path.setAttribute("stroke-width", isFault ? "2.6" : "2.2");
+        if (isFault) path.classList.add("pulse");
+        svg.appendChild(path);
+
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", x2);
+        dot.setAttribute("cy", y2);
+        dot.setAttribute("r", "3.5");
+        dot.setAttribute("fill", color);
+        svg.appendChild(dot);
+      });
+    }
+
+    function render() {
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      const backBtn = document.getElementById("backBtn");
+      const crumb = document.getElementById("crumb");
+      const curNode = currentParentId ? nodes.find(x => x.id === currentParentId) : null;
+
+      if (curNode) {
+        backBtn.style.display = "inline-block";
+        document.getElementById("pageTitle").textContent = curNode.name + " Route";
+        document.getElementById("fabBtn").textContent = "+ Connect Node";
+        const path = getPath(curNode.id);
+        crumb.style.display = "flex";
+        crumb.innerHTML = `<span onclick="openPage('')">OLT</span>` +
+          path.map((p, idx) => ` › <span class="${idx === path.length - 1 ? "cur" : ""}" onclick="${idx === path.length - 1 ? "" : `openPage('${p.id}')`}">${p.name}</span>`).join("");
+        document.getElementById("parentBox").innerHTML = `
+          <div class="parent-node" id="rootNode">
+            <div class="p-tag">${curNode.type}</div>
+            <div class="p-name">${icon(curNode.type)} ${curNode.name}</div>
+            <div class="p-meta">${curNode.port || "1P"} • ${curNode.color || "-"} ${curNode.power ? "• " + curNode.power + " dBm" : ""}</div>
+            ${curNode.location ? `<div class="p-meta" style="margin-top:3px;color:#94a3b8;">${curNode.location}</div>` : ""}
+          </div>`;
+      } else {
+        backBtn.style.display = "none";
+        document.getElementById("pageTitle").textContent = "OLT Topology";
+        document.getElementById("fabBtn").textContent = "+ Add Primary Port";
+        crumb.style.display = "none";
+        document.getElementById("parentBox").innerHTML = `
+          <div class="parent-node" id="rootNode">
+            <div class="p-tag">CORE HUB</div>
+            <div class="p-name">🖧 Main OLT Rack</div>
+            <div class="p-meta">${nodes.filter(n => !n.parentId).length} Primary Ports Connected</div>
+          </div>`;
+      }
+
+      const items = nodes.filter(n => (n.parentId || "") === currentParentId && (!q || JSON.stringify(n).toLowerCase().includes(q)));
+      if (!items.length) {
+        document.getElementById("list").innerHTML = `<div class="glass empty">${currentParentId ? "Is node se abhi koi Secondary JC ya Customer nahi juda.<br/>Neeche <b>+ Connect Node</b> dabayein." : "Abhi koi Primary OLT Port nahi hai.<br/>Neeche <b>+ Add Primary Port</b> dabayein."}</div>`;
+        requestAnimationFrame(drawWires);
+        return;
+      }
+
+      document.getElementById("list").innerHTML = items.map(n => {
+        const isCust = n.type === "Customer";
+        const c = isCust ? null : countInside(n.id);
+        const wireHex = WIRE[n.color] || "#38bdf8";
+        return `
+          <div class="node ${n.status === "Faulty" ? "fault" : ""}" style="--wire:${wireHex}" data-wire="${wireHex}">
+            <div class="node-tap" onclick="${isCust ? "" : `openPage('${n.id}')`}">
+              <div class="n-head">
+                <div>
+                  <div class="n-name">${icon(n.type)} ${n.name}</div>
+                  <div class="n-type">${n.port || "1P"}</div>
+                </div>
+                <span class="badge badge-${n.status}">${n.status}</span>
+              </div>
+              <div class="n-specs">
+                <span class="wire-dot" style="background:${wireHex}"></span>${n.color || "-"} ${n.power ? "• " + n.power + " dBm" : ""}<br/>
+                ${n.location || ""}${n.note ? "<br/>📝 " + n.note : ""}
+              </div>
+              ${isCust ? "" : `<div class="n-stats">
+                <span class="pill">JC: ${c.sec}</span>
+                <span class="pill">ONT: ${c.cust}</span>
+                ${c.fault ? `<span class="pill" style="color:#f87171;">Fault: ${c.fault}</span>` : ""}
+              </div>`}
+            </div>
+            <div class="n-acts">
+              ${isCust ? "" : `<button class="btn btn-p" onclick="openPage('${n.id}')">Open ›</button>`}
+              <button class="btn" onclick="openForm('${n.id}')">Edit</button>
+                <button class="btn btn-d" onclick="del('${n.id}')">Del</button>
+            </div>
+          </div>`;
+      }).join("");
+
+      requestAnimationFrame(drawWires);
+    }
+
+    history.replaceState({ pid: "" }, "", "#home");
+    render();
+    sync();
+  </script>
+</body>
+</html>
